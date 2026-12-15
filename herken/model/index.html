@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hand Gesture Recognition</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .stage {
+      position: relative;
+      width: 350px;
+      height: 320px;
+    }
+    #cameraFeed {
+      width: 350px;
+      height: 320px;
+      object-fit: cover;
+      transform: scaleX(-1);
+      filter: blur(0.5px) brightness(1.3);
+    }
+    #overlay {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform: scaleX(-1);
+      pointer-events: none;
+    }
+    #gestureLabel {
+      margin-top: 10px;
+      font-family: sans-serif;
+      font-size: 18px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+    <!-- camera -->
+  <div class="stage">
+    <video id="cameraFeed" autoplay playsinline></video>
+    <canvas id="overlay" width="342" height="310"></canvas>
+  </div>
+  <!-- label -->
+  <div id="gestureLabel" style="text-shadow: 0px 0px 4px #9fb9ff; color:rgb(209, 218, 247); font-weight:lighter; margin-top: 30px; margin-left: 10px;">Gesture: None</div>
+
+  <div class="circle">
+  </div>
+
+
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-converter"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/hand-pose-detection"></script>
+
+  <script>
+    const cameraFeed = document.getElementById('cameraFeed');
+    const canvas = document.getElementById('overlay');
+    const ctx = canvas.getContext('2d');
+    const gestureLabel = document.getElementById('gestureLabel');
+
+    async function initCamera() {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480}
+      });
+      cameraFeed.srcObject = stream;
+
+      await new Promise(resolve => {
+        cameraFeed.onloadedmetadata = () => {
+          cameraFeed.play();
+          resolve();
+        };
+      });
+    }
+
+    //mediapipe hands model customization shit
+    async function initHandTracking() {
+      const model = handPoseDetection.SupportedModels.MediaPipeHands;
+      return await handPoseDetection.createDetector(model, {
+        runtime: 'mediapipe',
+        solutionPath: 'https://cdn.jsdelivr.net/npm/@mediapipe/hands',
+        maxHands: 2,
+        modelType: 'full'
+      });
+    }
+
+    //points on hand model tracking
+    function drawLandmarks(ctx, keypoints, videoWidth, videoHeight, canvasWidth, canvasHeight) {
+      if (!videoWidth || !videoHeight || !canvasWidth || !canvasHeight) return;
+      const scaleX = canvasWidth / videoWidth;
+      const scaleY = canvasHeight / videoHeight;
+
+      keypoints.forEach(pt => {
+        if (typeof pt.x !== 'number' || typeof pt.y !== 'number') return;
+        ctx.fillStyle = '#00f2ea';
+        ctx.beginPath();
+        ctx.arc(pt.x * scaleX, pt.y * scaleY, 4, 0, 2 * Math.PI);
+        ctx.fill();
+      });
+    }
+
+    //calculate distance between two points of hand model
+    function distance(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    function getFingerStates(keypoints) {
+      const wrist = keypoints[0];
+
+      const indexExtended = distance(keypoints[8], wrist) > distance(keypoints[6], wrist) * 1.1;
+      const middleExtended = distance(keypoints[12], wrist) > distance(keypoints[10], wrist) * 1.1;
+      const ringExtended = distance(keypoints[16], wrist) > distance(keypoints[14], wrist) * 1.1;
+      const pinkyExtended = distance(keypoints[20], wrist) > distance(keypoints[18], wrist) * 1.1;
+
+      const thumbExtended =
+        distance(keypoints[4], keypoints[5]) > distance(keypoints[3], keypoints[5]) * 1.15;
+
+      return {
+        thumb: thumbExtended,
+        index: indexExtended,
+        middle: middleExtended,
+        ring: ringExtended,
+        pinky: pinkyExtended
+      };
+    }
+
+    function detectGesture(keypoints) {
+      if (!keypoints || keypoints.length < 21) return 'None';
+
+      const f = getFingerStates(keypoints);
+      const extendedCount = [f.thumb, f.index, f.middle, f.ring, f.pinky].filter(Boolean).length;
+
+      if (extendedCount === 5) return 'Release';
+      if (extendedCount === 0) return 'Grab';
+      if (extendedCount === 2 && distance(keypoints[16], keypoints[20], keypoints[8]) < 35) return 'Hey :(';
+
+      return 'Unknown';
+    }
+
+    async function run() {
+      try {
+        await initCamera();
+        const detector = await initHandTracking();
+
+        async function loop() {
+          if (!cameraFeed.videoWidth || !cameraFeed.videoHeight) {
+            requestAnimationFrame(loop);
+            return;
+          }
+
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          const hands = await detector.estimateHands(cameraFeed, { flipHorizontal: false });
+
+          if (hands.length > 0) {
+            const hand = hands[0];
+            drawLandmarks(
+              ctx,
+              hand.keypoints,
+              cameraFeed.videoWidth,
+              cameraFeed.videoHeight,
+              canvas.width,
+              canvas.height
+            );
+
+            const gesture = detectGesture(hand.keypoints);
+            gestureLabel.textContent = `Gesture: ${gesture}`;
+          } else {
+            gestureLabel.textContent = 'Gesture: None';
+          }
+
+          requestAnimationFrame(loop);
+        }
+
+        loop();
+      } catch (error) {
+        console.error('Error initializing hand tracking:', error);
+      }
+    }
+
+    run();
+  </script>
+  
+</body>
+</html>
