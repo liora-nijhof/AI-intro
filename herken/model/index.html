@@ -35,15 +35,19 @@
 </head>
 <body>
     <!-- camera -->
-  <div class="stage">
-    <video id="cameraFeed" autoplay playsinline></video>
-    <canvas id="overlay" width="342" height="310"></canvas>
+  <div class="stage" style="position: relative; width: 350px; height: 320px;">
+    <div class="children" style="position: absolute; top: 0; left: 0;">
+      <div class="child" style="position: absolute; top: 0; left: 0;">
+        <video id="cameraFeed" autoplay playsinline></video>
+        <canvas id="overlay" width="342" height="310"></canvas>
+      </div>
+      <div class="child" style="position: absolute; top: 0; left: 0;">
+        <canvas id="overlay2" width="1695" height="874"></canvas>
+      </div>
+    </div>
   </div>
   <!-- label -->
   <div id="gestureLabel" style="text-shadow: 0px 0px 4px #9fb9ff; color:rgb(209, 218, 247); font-weight:lighter; margin-top: 30px; margin-left: 10px;">Gesture: None</div>
-
-  <div class="circle">
-  </div>
 
 
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core"></script>
@@ -56,6 +60,11 @@
     const canvas = document.getElementById('overlay');
     const ctx = canvas.getContext('2d');
     const gestureLabel = document.getElementById('gestureLabel');
+
+    const canvas2 = document.getElementById('overlay2');
+    const ctx2 = canvas2.getContext('2d');
+
+
 
     async function initCamera() {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -162,6 +171,8 @@
 
             const gesture = detectGesture(hand.keypoints);
             gestureLabel.textContent = `Gesture: ${gesture}`;
+
+            updateFromLandmarks(hand.keypoints);
           } else {
             gestureLabel.textContent = 'Gesture: None';
           }
@@ -175,8 +186,36 @@
       }
     }
 
+    const ball = { x: 200, y: 200, radius: 50 };
+    const smoothing = 0.25;
+
+    function updateFromLandmarks(handLandmarks) {
+      if (!handLandmarks || handLandmarks.length === 0) return;
+
+      const tip = handLandmarks[9]; // index fingertip
+      const mirroredX = canvas2.width - tip.x - 1150;
+      const targetX = mirroredX * 3.5;
+      const targetY = (tip.y - 150) * 3;
+
+      ball.x += (targetX - ball.x) * smoothing;
+      ball.y += (targetY - ball.y) * smoothing;
+    }
+
+    function drawFrame() {
+      ctx2.clearRect(0, 0, canvas2.width, canvas2.height);
+
+      ctx2.beginPath();
+      ctx2.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+      ctx2.fillStyle = "#9A0000";
+      ctx2.fill();
+
+      requestAnimationFrame(drawFrame);
+
+      console.log("ball:", ball.x, ball.y);
+    }
+
     run();
+    drawFrame();
   </script>
-  
 </body>
 </html>
