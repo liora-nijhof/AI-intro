@@ -49,6 +49,13 @@
   <!-- label -->
   <div id="gestureLabel" style="text-shadow: 0px 0px 4px #9fb9ff; color:rgb(209, 218, 247); font-weight:lighter; margin-top: 30px; margin-left: 10px;">Gesture: None</div>
 
+  <!-- Chat bot thing -->
+  <div class="bot">
+    <input id="vraag" placeholder="Ask jarvis a question...">
+    <button id="knop">Enter</button>
+    <p id="antwoord">Answer</p>
+  </div>
+
 
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-converter"></script>
@@ -186,7 +193,7 @@
       }
     }
 
-    const ball = { x: 200, y: 200, radius: 50 };
+    const ball = { x: 200, y: 200, radius: 10 };
     const smoothing = 0.25;
 
     function updateFromLandmarks(handLandmarks) {
@@ -206,8 +213,9 @@
 
       ctx2.beginPath();
       ctx2.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
-      ctx2.fillStyle = "#9A0000";
-      ctx2.fill();
+      ctx2.strokeStyle = "white";
+      ctx2.stroke();
+
 
       requestAnimationFrame(drawFrame);
 

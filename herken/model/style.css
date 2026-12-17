@@ -19,4 +19,26 @@ div.circle {
         width: 100px; height: 100px;
         -moz-box-sizing: border-box;
         box-sizing: border-box;
-    }
+}
+
+.bot {
+    margin-top: 30px;
+    margin-left: 10px;
+}
+
+#vraag {
+    font-size: 20px;
+    border: 2px solid rgb(38, 105, 229);
+    border-radius: 5px;
+    padding: 8px;
+    background-color: rgb(233, 240, 255);
+}
+
+#knop {
+    font-size: 20px;
+    border: 2px solid rgb(38, 105, 229);
+    border-radius: 5px;
+    padding: 8px;
+    background-color: rgb(38, 105, 229);
+    color: white;
+}
